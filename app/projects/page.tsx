@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Pagination from "@/components/Pagination";
 import ProjectList from "@/components/ProjectList";
 import ProjectSearch from "@/components/ProjectSearch";
 import { fetchFilteredProjects, fetchProjectsPages } from "@/lib/projects-db";
+
+export const metadata: Metadata = {
+  title: "Projects",
+};
 
 export const instant = false;
 
@@ -17,10 +22,8 @@ export default async function ProjectsPage({
   searchParams,
 }: ProjectsPageProps) {
   const params = await searchParams;
-
   const query = params.query ?? "";
   const currentPage = Math.max(1, Number(params.page) || 1);
-
   const [projects, totalPages] = await Promise.all([
     fetchFilteredProjects(query, currentPage),
     fetchProjectsPages(query),
@@ -33,7 +36,7 @@ export default async function ProjectsPage({
           Projects Overview
         </h1>
         <Link
-          href="/projects/create"
+          href="/dashboard/projects/new"
           className="inline-flex w-fit items-center rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
         >
           Create Project
@@ -49,7 +52,6 @@ export default async function ProjectsPage({
       ) : (
         <>
           <ProjectList projects={projects} />
-
           <Pagination totalPages={totalPages} />
         </>
       )}

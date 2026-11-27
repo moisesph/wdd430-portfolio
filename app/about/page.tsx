@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import AboutCard from "@/components/skillCard";
+
+export const metadata: Metadata = {
+  title: "About",
+};
 
 export default function About() {
   return (
@@ -6,7 +11,6 @@ export default function About() {
       <h1 className="text-4xl font-bold mb-6 text-gray-900 dark:text-white">
         About Me
       </h1>
-
       <section className="mb-12">
         <AboutCard
           title="My Background"
