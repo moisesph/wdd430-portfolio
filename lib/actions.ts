@@ -1,9 +1,19 @@
 "use server";
 
+
 import { sql } from "@vercel/postgres";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { auth } from "@/auth";
+
+
+async function requireOwnerSession() {
+  const session = await auth();
+  if (!session?.user) throw new Error("Not authenticated");
+  return session;
+}
+
 
 const ProjectFormSchema = z.object({
   title: z.string().trim().min(2, "Title must be at least 2 characters."),
@@ -24,6 +34,7 @@ const ProjectFormSchema = z.object({
         return true;
       }
 
+
       try {
         const protocol = new URL(value).protocol;
         return protocol === "http:" || protocol === "https:";
@@ -34,6 +45,7 @@ const ProjectFormSchema = z.object({
     .optional(),
 });
 
+
 export type CreateProjectFormField =
   | "title"
   | "description"
@@ -41,6 +53,7 @@ export type CreateProjectFormField =
   | "type"
   | "technologies"
   | "link";
+
 
 export type CreateProjectFormValues = {
   title: string;
@@ -51,11 +64,13 @@ export type CreateProjectFormValues = {
   link: string;
 };
 
+
 export type CreateProjectFormState = {
   message: string | null;
   errors: Partial<Record<CreateProjectFormField, string[]>>;
   values: CreateProjectFormValues;
 };
+
 
 function getProjectFormValues(
   formData: FormData,
@@ -64,6 +79,7 @@ function getProjectFormValues(
     const value = formData.get(field);
     return typeof value === "string" ? value : "";
   };
+
 
   return {
     title: getStringValue("title"),
@@ -74,6 +90,7 @@ function getProjectFormValues(
     link: getStringValue("link"),
   };
 }
+
 
 function getCreateProjectSchema() {
   const currentYear = new Date().getFullYear();
@@ -90,6 +107,7 @@ function getCreateProjectSchema() {
           return;
         }
 
+
         if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) {
           context.addIssue({
             code: "custom",
@@ -97,6 +115,7 @@ function getCreateProjectSchema() {
           });
           return;
         }
+
 
         const year = Number(value);
         if (!Number.isFinite(year)) {
@@ -107,6 +126,7 @@ function getCreateProjectSchema() {
           return;
         }
 
+
         if (!Number.isInteger(year)) {
           context.addIssue({
             code: "custom",
@@ -114,6 +134,7 @@ function getCreateProjectSchema() {
           });
           return;
         }
+
 
         if (year < 2000 || year > currentYear) {
           context.addIssue({
@@ -125,6 +146,7 @@ function getCreateProjectSchema() {
       .transform(Number),
   );
 
+
   return ProjectFormSchema.extend({
     title: z.string().trim().min(3, "Title must be at least 3 characters."),
     description: z
@@ -134,6 +156,7 @@ function getCreateProjectSchema() {
     yearCompleted: yearCompletedSchema,
   });
 }
+
 
 async function insertProject(
   data: z.infer<typeof ProjectFormSchema>,
@@ -151,6 +174,7 @@ async function insertProject(
   const linkParameter = technologies.length + 4;
   const yearParameter = technologies.length + 5;
 
+
   await sql.query(
     `INSERT INTO projects (
        title, description, type, technologies, link, year_completed
@@ -161,7 +185,11 @@ async function insertProject(
   );
 }
 
+
 export async function createProject(formData: FormData): Promise<void> {
+  await requireOwnerSession();
+
+
   const raw = {
     title: formData.get("title"),
     description: formData.get("description"),
@@ -171,19 +199,23 @@ export async function createProject(formData: FormData): Promise<void> {
   };
   const parsed = ProjectFormSchema.safeParse(raw);
 
+
   if (!parsed.success) {
     const messages = parsed.error.issues.map((issue) => issue.message);
     throw new Error(`Invalid project input: ${messages.join(" ")}`);
   }
+
 
   const technologies = parsed.data.technologies
     .split(",")
     .map((technology) => technology.trim())
     .filter(Boolean);
 
+
   if (technologies.length === 0) {
     throw new Error("Provide at least one technology.");
   }
+
 
   try {
     await insertProject(parsed.data, null);
@@ -191,14 +223,20 @@ export async function createProject(formData: FormData): Promise<void> {
     throw new Error("The project could not be saved. Please try again.");
   }
 
+
   revalidatePath("/projects");
-  redirect("/projects");
+  revalidatePath("/dashboard/projects");
+  redirect("/dashboard/projects");
 }
+
 
 export async function createProjectFormAction(
   _previousState: CreateProjectFormState,
   formData: FormData,
 ): Promise<CreateProjectFormState> {
+  await requireOwnerSession();
+
+
   const raw = {
     title: formData.get("title"),
     description: formData.get("description"),
@@ -208,6 +246,7 @@ export async function createProjectFormAction(
     yearCompleted: formData.get("yearCompleted"),
   };
   const parsed = getCreateProjectSchema().safeParse(raw);
+
 
   if (!parsed.success) {
     const errors: CreateProjectFormState["errors"] = {};
@@ -235,10 +274,12 @@ export async function createProjectFormAction(
     };
   }
 
+
   const technologies = parsed.data.technologies
     .split(",")
     .map((technology) => technology.trim())
     .filter(Boolean);
+
 
   if (technologies.length === 0) {
     return {
@@ -247,6 +288,7 @@ export async function createProjectFormAction(
       values: getProjectFormValues(formData),
     };
   }
+
 
   try {
     await insertProject(parsed.data, parsed.data.yearCompleted);
@@ -258,14 +300,21 @@ export async function createProjectFormAction(
     };
   }
 
+
   revalidatePath("/projects");
-  redirect("/projects");
+  revalidatePath("/dashboard/projects");
+  redirect("/dashboard/projects");
 }
 
+
 export async function updateProject(id: number, formData: FormData) {
+  await requireOwnerSession();
+
+
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw new Error("Invalid project ID.");
   }
+
 
   const raw = {
     title: formData.get("title"),
@@ -276,10 +325,12 @@ export async function updateProject(id: number, formData: FormData) {
   };
   const parsed = ProjectFormSchema.safeParse(raw);
 
+
   if (!parsed.success) {
     const messages = parsed.error.issues.map((issue) => issue.message);
     throw new Error(`Invalid project input: ${messages.join(" ")}`);
   }
+
 
   const { title, description, type, technologies: technologiesText, link } =
     parsed.data;
@@ -288,15 +339,18 @@ export async function updateProject(id: number, formData: FormData) {
     .map((technology) => technology.trim())
     .filter(Boolean);
 
+
   if (technologies.length === 0) {
     throw new Error("Provide at least one technology.");
   }
+
 
   const technologyArray = `ARRAY[${technologies
     .map((_, index) => `$${index + 4}::text`)
     .join(", ")}]::text[]`;
   const linkParameter = technologies.length + 4;
   const idParameter = technologies.length + 5;
+
 
   const { rows } = await sql.query(
     `UPDATE projects
@@ -307,27 +361,38 @@ export async function updateProject(id: number, formData: FormData) {
     [title, description, type, ...technologies, link || null, id],
   );
 
+
   if (rows.length === 0) {
     throw new Error(`Project ${id} does not exist.`);
   }
 
+
   revalidatePath("/projects");
-  redirect("/projects");
+  revalidatePath("/dashboard/projects");
+  redirect("/dashboard/projects");
 }
 
+
 export async function deleteProject(id: number) {
+  await requireOwnerSession();
+
+
   if (!Number.isSafeInteger(id) || id <= 0) {
     throw new Error("Invalid project ID.");
   }
+
 
   const { rows } = await sql.query(
     "DELETE FROM projects WHERE id = $1 RETURNING id",
     [id],
   );
 
+
   if (rows.length === 0) {
     throw new Error(`Project ${id} does not exist.`);
   }
 
+
   revalidatePath("/projects");
+  revalidatePath("/dashboard/projects");
 }
