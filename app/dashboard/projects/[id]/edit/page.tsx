@@ -26,6 +26,11 @@ export default async function EditProjectPage({
     notFound();
   }
 
+  const imageUrl =
+    "imageUrl" in project && typeof project.imageUrl === "string"
+      ? project.imageUrl
+      : null;
+
   const updateProjectWithId = updateProject.bind(null, id);
 
   return (
@@ -34,6 +39,26 @@ export default async function EditProjectPage({
         Edit Project
       </h1>
 
+      {/* Saved project preview */}
+      <article className="mb-8 rounded-md border border-gray-300 p-5 dark:border-gray-600">
+        <h2 className="mb-2 text-2xl font-bold text-gray-900 dark:text-white">
+          {project.title}
+        </h2>
+
+        <p className="text-gray-700 dark:text-gray-300">
+          {project.description}
+        </p>
+
+        {imageUrl && (
+          <img
+            src={imageUrl}
+            alt={project.title}
+            className="mt-4 h-auto max-w-full rounded-md"
+          />
+        )}
+      </article>
+
+      {/* Edit project form */}
       <form action={updateProjectWithId} className="space-y-5">
         <div>
           <label

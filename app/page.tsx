@@ -1,3 +1,4 @@
+import { auth } from "@/auth";
 import ProjectList from "@/components/ProjectList";
 
 const projects = [
@@ -15,7 +16,10 @@ const projects = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const session = await auth();
+  const user = session?.user;
+
   return (
     <main className="container mx-auto px-4 py-12">
       {/* HERO SECTION */}
@@ -23,6 +27,13 @@ export default function Home() {
         <h1 className="text-4xl font-bold mb-4 text-gray-900 dark:text-white">
           My Portfolio
         </h1>
+
+        {user && (
+          <p className="mb-4 text-lg font-medium">
+            {user.name ? `Welcome, ${user.name}!` : "Welcome!"}
+          </p>
+        )}
+
         <p className="text-lg text-gray-700 dark:text-gray-300">
           I&apos;m a full-stack developer learning Next.js and React. Here are
           some of my recent projects.
